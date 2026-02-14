@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>matrix → slow tech text → photo sphere</title>
+    <title>matrix → tech text → photo sphere</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -74,18 +74,23 @@
             backdrop-filter: blur(10px);
         }
 
-        /* ===== TEXT SCENE (no frame) ===== */
+        /* ===== TEXT SCENE (fix giật khi xuống dòng) ===== */
         #textScene {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
+            /* ✅ neo lên trên để khỏi “giật” */
             justify-content: center;
             z-index: 2;
-            padding: 0 12vw;
+            padding: 30vh 12vw 0;
+            /* ✅ chữ lên trên 1 tí */
             pointer-events: none;
         }
 
         #hudText {
             max-width: min(620px, 78vw);
+            margin: 0 auto;
+            min-height: 4.2em;
+            /* ✅ giữ chiều cao tối thiểu cho đỡ nhảy */
             font-family: "Orbitron", "JetBrains Mono", monospace;
             font-weight: 700;
             letter-spacing: 1.2px;
@@ -278,6 +283,9 @@
             box-shadow: 0 0 16px rgba(255, 20, 147, .35);
             transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, filter .18s ease;
             background: rgba(0, 0, 0, .35);
+            cursor: pointer;
+            pointer-events: auto;
+            /* ✅ click được */
         }
 
         .photo-tag img:hover {
@@ -318,31 +326,36 @@
             align-items: center;
             justify-content: center;
             animation: fadeIn .3s ease;
+            padding: 18px;
         }
 
         .modal-content {
-            max-width: 85vw;
-            max-height: 85vh;
+            max-width: 90vw;
+            max-height: 86vh;
             border-radius: 14px;
             box-shadow: 0 0 40px rgba(255, 105, 180, .35);
             border: 1px solid rgba(255, 105, 180, .5);
             animation: zoomIn .3s ease;
+            object-fit: contain;
+            background: rgba(0, 0, 0, .2);
         }
 
         .closeBtn {
             position: absolute;
-            top: 25px;
-            right: 35px;
-            font-size: 42px;
+            top: 18px;
+            right: 22px;
+            font-size: 44px;
+            line-height: 1;
             color: white;
             cursor: pointer;
             user-select: none;
             transition: .2s;
+            padding: 6px 10px;
         }
 
         .closeBtn:hover {
             color: #ff69b4;
-            transform: scale(1.2);
+            transform: scale(1.1);
         }
 
         @keyframes fadeIn {
@@ -385,10 +398,15 @@
         <div class="hint">kéo để xoay · cuộn/pinch để zoom</div>
     </section>
 
+    <!-- Modal -->
+    <div id="imageModal" class="modal" aria-hidden="true">
+        <span class="closeBtn" aria-label="đóng">&times;</span>
+        <img class="modal-content" id="modalImg" alt="ảnh">
+    </div>
+
     <script>
-        /* ===== Sphere images ===== */
-        const images = Array.from({ length: 37 }, (_, i) => `img/${i + 1}.jpg`);
-        const fallbackPrefix = "https://picsum.photos/400/300?random=";
+        /* ===== Images ===== */
+        const images = Array.from({ length: 43 }, (_, i) => `img/${i + 1}.jpg`);
 
         /* ===== Scenes ===== */
         const textScene = document.getElementById('textScene');
@@ -406,20 +424,19 @@
             }, 520);
         }
 
-        /* ===== Matrix background ===== */
+        /* ===== Matrix ===== */
         const matrixCanvas = document.getElementById('matrixCanvas');
         const mtx = matrixCanvas.getContext('2d');
 
         const chars = '❤10love❤valentine❤minh❤ny❤baby❤forever❤14/02';
         const charArray = chars.split('');
         const fontSize = 14;
-        let columns = 1;
-        let drops = [1];
+        let drops = [];
 
         function resizeMatrix() {
             matrixCanvas.width = window.innerWidth;
             matrixCanvas.height = window.innerHeight;
-            columns = Math.max(1, Math.floor(window.innerWidth / fontSize));
+            const columns = Math.max(1, Math.floor(window.innerWidth / fontSize));
             drops = Array.from({ length: columns }, () => 1);
         }
 
@@ -441,22 +458,22 @@
         resizeMatrix();
         drawMatrix();
 
-        /* ===== Slow typewriter tech text ===== */
+        /* ===== Text ===== */
         const hudText = document.getElementById('hudText');
 
-        // ✅ chữ thường
+
         const messages = [
             "Gửi em yêu dấu ❤️!",
             "Đây là mùa valentine đầu tiên mình có nhau...",
             "Cảm ơn em đã xuất hiện để ngày này không còn là một ngày bình thường.",
             "Anh hi vọng chúng ta sẽ cùng nhau đón thật nhiều mùa valentine nữa nhé",
-            "Valentine vui vẻ nhé!",
+            "Valentine vui vẻ em nhé!",
             "Yêu em ❤!"
         ];
 
-        const TYPE_MS_PER_CHAR = 50;   // nhanh hơn một tí
+        const TYPE_MS_PER_CHAR = 50;
         const ERASE_MS_PER_CHAR = 10;
-        const HOLD_MS = 1000; // đứng yên ngắn hơn chút
+        const HOLD_MS = 1000;
         const PAUSE_AFTER_TYPE = 520;
 
         let idx = 0;
@@ -475,11 +492,8 @@
 
         function render(text, withCursor) {
             hudText.setAttribute("data-text", text);
-            if (withCursor) {
-                hudText.innerHTML = `${escapeHtml(text)}<span class="cursor"></span>`;
-            } else {
-                hudText.textContent = text;
-            }
+            if (withCursor) hudText.innerHTML = `${escapeHtml(text)}<span class="cursor"></span>`;
+            else hudText.textContent = text;
         }
 
         function loop(now) {
@@ -487,31 +501,20 @@
             const elapsed = now - t0;
 
             if (phase === "type") {
-                const target = Math.min(msg.length, Math.floor(elapsed / TYPE_MS_PER_CHAR));
-                shown = target;
-                if (shown >= msg.length) {
-                    phase = "hold";
-                    t0 = now;
-                }
+                shown = Math.min(msg.length, Math.floor(elapsed / TYPE_MS_PER_CHAR));
+                if (shown >= msg.length) { phase = "hold"; t0 = now; }
             } else if (phase === "hold") {
-                if (elapsed > (HOLD_MS + PAUSE_AFTER_TYPE)) {
-                    phase = "erase";
-                    t0 = now;
-                }
+                if (elapsed > (HOLD_MS + PAUSE_AFTER_TYPE)) { phase = "erase"; t0 = now; }
             } else if (phase === "erase") {
-                const left = Math.max(0, msg.length - Math.floor(elapsed / ERASE_MS_PER_CHAR));
-                shown = left;
+                shown = Math.max(0, msg.length - Math.floor(elapsed / ERASE_MS_PER_CHAR));
                 if (shown <= 0) {
                     idx++;
                     if (idx >= messages.length) {
-                        // xong hết -> sang quả cầu
                         render("", false);
                         setTimeout(switchToSphere, 180);
                         return;
                     }
-                    phase = "type";
-                    t0 = now;
-                    shown = 0;
+                    phase = "type"; t0 = now; shown = 0;
                 }
             }
 
@@ -525,14 +528,15 @@
         render("", false);
         requestAnimationFrame(loop);
 
-        /* ===== Sphere ===== */
+        /* ===== Sphere (mobile zoom-in) ===== */
+        const isMobile = window.matchMedia("(max-width: 768px)").matches;
+
         const config = {
-            photoCount: 70,
-            minSize: 26,
-            maxSize: 70,
-            autoRotateSpeed: 0.0020,
-            minRadius: 140,
-            maxRadius: 720
+            photoCount: 37,
+            // ✅ mobile: ảnh to hơn
+            minSize: isMobile ? 44 : 26,
+            maxSize: isMobile ? 110 : 70,
+            autoRotateSpeed: 0.0020
         };
 
         const sphere = document.getElementById('sphere');
@@ -548,16 +552,27 @@
         let initialRadiusAtPinch = 0;
 
         function getImageSrc(i) {
-            if (images && images.length) return images[i % images.length];
-            return fallbackPrefix + i;
+            return images[i % images.length];
+        }
+
+        function calcInitialRadius() {
+            const minDim = Math.min(innerWidth, innerHeight);
+
+            // ✅ desktop/tablet: nhìn “đủ” quả cầu
+            // ✅ mobile: zoom cận (radius nhỏ hơn) để không cần tổng quan
+            const r = isMobile ? (minDim * 0.26) : (minDim * 0.40);
+
+            // clamp nhẹ để không quá nhỏ/lớn
+            const minR = isMobile ? 110 : 140;
+            const maxR = isMobile ? 320 : 720;
+            return Math.max(minR, Math.min(maxR, r));
         }
 
         function initSphere() {
             sphere.innerHTML = '';
             photoNodes = [];
 
-            radius = Math.min(innerWidth, innerHeight) * 0.45;
-            radius = Math.max(config.minRadius, Math.min(config.maxRadius, radius));
+            radius = calcInitialRadius();
 
             const phi = Math.PI * (3 - Math.sqrt(5));
             for (let i = 0; i < config.photoCount; i++) {
@@ -578,13 +593,16 @@
                 const img = document.createElement('img');
                 img.loading = "lazy";
                 img.src = getImageSrc(i);
-                el.appendChild(img);
 
-                sphere.appendChild(el);
-                photoNodes.push({ element: el, x, y, z });
-                img.addEventListener('click', () => {
+                img.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
                     openModal(img.src);
                 });
+
+                el.appendChild(img);
+                sphere.appendChild(el);
+
+                photoNodes.push({ element: el, x, y, z });
             }
         }
 
@@ -638,7 +656,7 @@
             if (e.ctrlKey) e.preventDefault();
             const zoomAmount = e.deltaY * -0.55;
             radius += zoomAmount;
-            radius = Math.max(config.minRadius, Math.min(config.maxRadius, radius));
+            radius = Math.max(100, Math.min(720, radius));
         }, { passive: false });
 
         function getDistance(touches) {
@@ -655,6 +673,7 @@
             momentumX = 0; momentumY = 0;
             sphere.style.cursor = 'grabbing';
         });
+
         document.addEventListener('mousemove', (e) => {
             if (!sphereScene.classList.contains('active')) return;
             if (!isDragging) return;
@@ -669,6 +688,7 @@
 
             startX = e.clientX; startY = e.clientY;
         });
+
         document.addEventListener('mouseup', () => {
             isDragging = false;
             sphere.style.cursor = 'grab';
@@ -708,7 +728,7 @@
                 if (initialPinchDistance > 0) {
                     const s = currentDistance / initialPinchDistance;
                     radius = initialRadiusAtPinch * s;
-                    radius = Math.max(config.minRadius, Math.min(config.maxRadius, radius));
+                    radius = Math.max(100, Math.min(720, radius));
                 }
             }
         }, { passive: false });
@@ -721,34 +741,31 @@
         window.addEventListener('resize', () => {
             resizeMatrix();
             if (sphereScene.classList.contains('active')) {
-                const target = Math.min(innerWidth, innerHeight) * 0.34;
-                radius = Math.max(config.minRadius, Math.min(config.maxRadius, target));
+                radius = calcInitialRadius();
             }
         });
-        /* ===== Image Modal Logic ===== */
-const modal = document.getElementById("imageModal");
-const modalImg = document.getElementById("modalImg");
-const closeBtn = document.querySelector(".closeBtn");
 
-function openModal(src){
-  modal.style.display = "flex";
-  modalImg.src = src;
-}
+        /* ===== Modal ===== */
+        const modal = document.getElementById("imageModal");
+        const modalImg = document.getElementById("modalImg");
+        const closeBtn = document.querySelector(".closeBtn");
 
-function closeModal(){
-  modal.style.display = "none";
-}
+        function openModal(src) {
+            modal.style.display = "flex";
+            modal.setAttribute("aria-hidden", "false");
+            modalImg.src = src;
+        }
 
-closeBtn.onclick = closeModal;
-modal.onclick = (e) => {
-  if(e.target === modal) closeModal();
-};
+        function closeModal() {
+            modal.style.display = "none";
+            modal.setAttribute("aria-hidden", "true");
+            modalImg.src = "";
+        }
+
+        closeBtn.onclick = closeModal;
+        modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
     </script>
-    <!-- Image Modal -->
-    <div id="imageModal" class="modal">
-        <span class="closeBtn">&times;</span>
-        <img class="modal-content" id="modalImg">
-    </div>
 </body>
 
 </html>
