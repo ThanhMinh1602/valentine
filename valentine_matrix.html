@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Matrix Love → Bubble Message → Photo Sphere</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Space+Grotesk:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap"
+    rel="stylesheet">
+
+  <style>
+    :root {
+      --neon: #ff0055;
+      --pink: #ff69b4;
+      --hot: #ff1493;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Space Grotesk', sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #matrixCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      display: block;
+    }
+
+    #messageCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.2s ease;
+    }
+
+    .scene.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .transition-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 105, 180, .28), transparent 55%),
+        radial-gradient(circle at 30% 70%, rgba(255, 0, 85, .18), transparent 55%),
+        rgba(0, 0, 0, .35);
+      backdrop-filter: blur(0px);
+      transition: opacity .6s ease, backdrop-filter .6s ease;
+    }
+
+    .transition-overlay.on {
+      opacity: 1;
+      backdrop-filter: blur(10px);
+    }
+
+    #messageScene {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .center-container {
+      width: min(920px, 86vw);
+      text-align: center;
+      pointer-events: none;
+      padding: 0 12px;
+      transform: translateY(0);
+      filter: blur(0);
+      transition: transform .9s ease, filter .9s ease, opacity .9s ease;
+      opacity: 0;
+    }
+
+    #dynamic-text, .underline { display: none !important; }
+
+    #messageScene.leaving {
+      opacity: 0;
+    }
+
+    #sphereScene::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(255, 0, 85, .12), rgba(0, 0, 0, .65) 60%, rgba(0, 0, 0, .88) 100%);
+      backdrop-filter: blur(1px);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .center-glow {
+      position: absolute;
+      inset: -10%;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 52%, rgba(255, 105, 180, .18), transparent 45%),
+        radial-gradient(circle at 52% 48%, rgba(255, 20, 147, .12), transparent 55%);
+      filter: blur(10px);
+      opacity: .9;
+      animation: glowMove 7s ease-in-out infinite alternate;
+    }
+
+    @keyframes glowMove {
+      from { transform: translate3d(-1%, -1%, 0) scale(1.02); }
+      to   { transform: translate3d( 1%,  1%, 0) scale(1.02); }
+    }
+
+    .sphere-wrapper {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      transform: translate(-50%, -50%);
+      z-index: 4;
+      cursor: grab;
+      filter: drop-shadow(0 0 22px rgba(255, 0, 85, .20)) drop-shadow(0 0 50px rgba(255, 105, 180, .12));
+    }
+
+    .photo-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      will-change: transform, opacity;
+    }
+
+    .photo-tag img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 105, 180, .55);
+      box-shadow: 0 0 16px rgba(255, 20, 147, .35);
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, filter .18s ease;
+      background: rgba(0, 0, 0, .35);
+    }
+
+    .photo-tag img:hover {
+      transform: scale(1.12);
+      border-color: rgba(255, 255, 255, .9);
+      box-shadow: 0 0 26px rgba(255, 255, 255, .18), 0 0 30px rgba(255, 20, 147, .55);
+      filter: saturate(1.15) contrast(1.08);
+      z-index: 1000;
+    }
+
+    .hint {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      color: rgba(255, 255, 255, .78);
+      font-size: 0.95rem;
+      text-align: center;
+      padding: 8px 12px;
+      border: 1px solid rgba(255, 105, 180, .25);
+      border-radius: 999px;
+      background: rgba(0, 0, 0, .22);
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: .4px;
+    }
+
+    #sphereScene .sphere-wrapper {
+      transform: translate(-50%, -50%) scale(.985);
+      opacity: .0;
+      transition: transform 1.0s ease, opacity 1.0s ease;
+    }
+
+    #sphereScene.active .sphere-wrapper {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="matrixCanvas"></canvas>
+  <canvas id="messageCanvas"></canvas>
+  <div class="transition-overlay" id="overlay"></div>
+
+  <section class="scene active" id="messageScene">
+    <div class="center-container">
+      <div id="dynamic-text"></div>
+      <div class="underline"></div>
+    </div>
+  </section>
+
+  <section class="scene" id="sphereScene">
+    <div class="center-glow"></div>
+    <div class="sphere-wrapper" id="sphere"></div>
+    <div class="hint">Kéo để xoay · Cuộn/Pinch để zoom</div>
+  </section>
+
+  <script>
+    /* =========================
+       ẢNH CỦA BẠN ĐẶT Ở ĐÂY
+    ========================= */
+    const images = [
+      // "img/1.jpg",
+      // "img/2.jpg",
+      // hoặc để trống để dùng fallback picsum
+    ];
+
+    const fallbackPrefix = "https://picsum.photos/400/300?random=";
+
+    /* =========================
+       SCENE SWITCH
+    ========================= */
+    const messageScene = document.getElementById('messageScene');
+    const sphereScene = document.getElementById('sphereScene');
+    const overlay = document.getElementById('overlay');
+
+    function switchToSphere() {
+      overlay.classList.add('on');
+      messageScene.classList.add('leaving');
+
+      setTimeout(() => {
+        messageScene.classList.remove('active');
+        sphereScene.classList.add('active');
+
+        stopMessageLoop = true;
+        initSphere();
+        animateSphere();
+
+        setTimeout(() => overlay.classList.remove('on'), 650);
+      }, 520);
+    }
+
+    /* =========================
+       1) BUBBLE TEXT MESSAGES - ĐÃ TỐI ƯU LAG
+    ========================= */
+    const messages = [
+      "Gửi em!",
+      "Đây là mùa Valentine đầu tiên mình có nhau...",
+      "Cảm ơn em đã xuất hiện để ngày này không còn là một ngày bình thường.",
+      "Anh hi vọng chúng ta sẽ cùng nhau đón thật nhiều nhiều mùa Valentine nữa nhé",
+      "Valentine vui vẻ nhé!",
+      "Yêu em!"
+    ];
+
+    const msgCanvas = document.getElementById('messageCanvas');
+    const mctx = msgCanvas.getContext('2d');
+
+    function resizeMsgCanvas() {
+      msgCanvas.width = window.innerWidth * devicePixelRatio;
+      msgCanvas.height = window.innerHeight * devicePixelRatio;
+      msgCanvas.style.width = window.innerWidth + "px";
+      msgCanvas.style.height = window.innerHeight + "px";
+      mctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    resizeMsgCanvas();
+    window.addEventListener('resize', resizeMsgCanvas);
+
+    const off = document.createElement('canvas');
+    const offCtx = off.getContext('2d');
+
+    let bubbles = [];
+    let currentIndex = 0;
+    let phase = "form"; // form -> hold -> disperse
+    let phaseStart = performance.now();
+    let stopMessageLoop = false;
+
+    const timing = {
+      form: 1100,
+      hold: 1800,
+      disperse: 900
+    };
+
+    const bubbleConfig = {
+      gap: 8,                 // tăng lên để giảm particle
+      radiusMin: 1.4,
+      radiusMax: 3.8,
+      jitter: 12,
+      float: 0.14,
+      colorA: [255, 105, 180],
+      colorB: [255, 0, 85],
+    };
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function rand(a, b) { return a + Math.random() * (b - a); }
+
+    function pickColor() {
+      const t = Math.random();
+      const A = bubbleConfig.colorA, B = bubbleConfig.colorB;
+      const r = Math.round(lerp(A[0], B[0], t));
+      const g = Math.round(lerp(A[1], B[1], t));
+      const b = Math.round(lerp(A[2], B[2], t));
+      return `rgba(${r},${g},${b},${rand(0.45, 0.95)})`;
+    }
+
+    function wrapText(ctx, text, maxWidth) {
+      const words = text.split(" ");
+      const lines = [];
+      let line = "";
+      for (const w of words) {
+        const test = line ? (line + " " + w) : w;
+        if (ctx.measureText(test).width <= maxWidth) line = test;
+        else {
+          if (line) lines.push(line);
+          line = w;
+        }
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    function buildTargets(text) {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+
+      const fontSize = Math.max(34, Math.min(72, Math.floor(W * 0.06)));
+
+      off.width = W;
+      off.height = H;
+      offCtx.clearRect(0, 0, W, H);
+
+      offCtx.textAlign = "center";
+      offCtx.textBaseline = "middle";
+      offCtx.fillStyle = "#fff";
+      offCtx.font = `700 ${fontSize}px Orbitron, JetBrains Mono, sans-serif`;
+
+      const maxWidth = Math.floor(W * 0.82);
+      const lines = wrapText(offCtx, text, maxWidth);
+
+      const lineHeight = Math.floor(fontSize * 1.25);
+      const startY = H * 0.48 - (lines.length - 1) * lineHeight / 2;
+
+      for (let i = 0; i < lines.length; i++) {
+        offCtx.fillText(lines[i], W / 2, startY + i * lineHeight);
+      }
+
+      const img = offCtx.getImageData(0, 0, W, H).data;
+      const targets = [];
+
+      for (let y = 0; y < H; y += bubbleConfig.gap) {
+        for (let x = 0; x < W; x += bubbleConfig.gap) {
+          const idx = (y * W + x) * 4 + 3;
+          if (img[idx] > 40) targets.push({ x, y });
+        }
+      }
+      return targets;
+    }
+
+    function initBubblesForText(text) {
+      const targets = buildTargets(text);
+
+      const maxBubbles = Math.min(1100, targets.length); // giảm từ 2200 xuống
+      bubbles = [];
+
+      for (let i = 0; i < maxBubbles; i++) {
+        const idx = Math.floor(i * (targets.length / maxBubbles));
+        const t = targets[idx] || targets[targets.length - 1];
+
+        const spawnEdge = Math.random();
+        let sx, sy;
+        if (spawnEdge < 0.25) { sx = -30; sy = rand(0, window.innerHeight); }
+        else if (spawnEdge < 0.5) { sx = window.innerWidth + 30; sy = rand(0, window.innerHeight); }
+        else if (spawnEdge < 0.75) { sx = rand(0, window.innerWidth); sy = -30; }
+        else { sx = rand(0, window.innerWidth); sy = window.innerHeight + 30; }
+
+        bubbles.push({
+          x: sx, y: sy,
+          vx: rand(-0.6, 0.6),
+          vy: rand(-0.6, 0.6),
+          tx: t.x, ty: t.y,
+          r: rand(bubbleConfig.radiusMin, bubbleConfig.radiusMax),
+          col: pickColor(),
+          seed: rand(0, 1000),
+          kicked: false
+        });
+      }
+    }
+
+    function setText(text) {
+      initBubblesForText(text);
+      phase = "form";
+      phaseStart = performance.now();
+    }
+
+    function drawBubble(x, y, r, col) {
+      mctx.beginPath();
+      mctx.fillStyle = col;
+      // mctx.shadowBlur = 12; // nếu muốn giữ glow nhẹ thì mở, còn không comment
+      // mctx.shadowColor = col;
+      mctx.arc(x, y, r, 0, Math.PI * 2);
+      mctx.fill();
+
+      // highlight nhẹ thay shadow nặng
+      mctx.globalAlpha = 0.18;
+      mctx.beginPath();
+      mctx.fillStyle = "#ffffff";
+      mctx.arc(x - r * 0.35, y - r * 0.35, r * 0.45, 0, Math.PI * 2);
+      mctx.fill();
+      mctx.globalAlpha = 1.0;
+    }
+
+    function updateAndRenderBubbles(now) {
+      if (stopMessageLoop) return;
+      if (!messageScene.classList.contains('active')) return;
+
+      const t = now - phaseStart;
+
+      // FADE TRAIL thay clearRect → mượt hơn rất nhiều
+      mctx.fillStyle = 'rgba(0,0,0,0.09)';
+      mctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+      // mctx.globalCompositeOperation = "lighter"; // comment để nhẹ hơn
+
+      let p = 0;
+      if (phase === "form") p = clamp(t / timing.form, 0, 1);
+      if (phase === "hold") p = clamp(t / timing.hold, 0, 1);
+      if (phase === "disperse") p = clamp(t / timing.disperse, 0, 1);
+
+      for (const b of bubbles) {
+        if (phase === "form") {
+          const ease = 1 - Math.pow(1 - p, 3);
+          b.x = lerp(b.x, b.tx, 0.14 + ease * 0.26); // tăng tốc
+          b.y = lerp(b.y, b.ty, 0.14 + ease * 0.26);
+        } else if (phase === "hold") {
+          const tt = now * 0.001;
+          const jx = Math.sin(tt * bubbleConfig.float + b.seed) * bubbleConfig.jitter * 0.08;
+          const jy = Math.cos(tt * bubbleConfig.float + b.seed) * bubbleConfig.jitter * 0.08;
+          b.x = lerp(b.x, b.tx + jx, 0.16); // tăng từ 0.12
+          b.y = lerp(b.y, b.ty + jy, 0.16);
+        } else if (phase === "disperse") {
+          if (!b.kicked) {
+            b.kicked = true;
+            const ang = rand(0, Math.PI * 2);
+            const sp = rand(1.0, 3.2);
+            b.vx += Math.cos(ang) * sp;
+            b.vy += Math.sin(ang) * sp;
+          }
+          b.x += b.vx * (1 + p * 1.4);
+          b.y += (b.vy + 0.35) * (1 + p * 1.4);
+          b.r *= (1 - p * 0.012);
+        }
+
+        if (b.r > 0.3) drawBubble(b.x, b.y, b.r, b.col);
+      }
+
+      // mctx.globalCompositeOperation = "source-over";
+
+      if (phase === "form" && t >= timing.form) {
+        phase = "hold";
+        phaseStart = now;
+      } else if (phase === "hold" && t >= timing.hold) {
+        phase = "disperse";
+        phaseStart = now;
+        for (const b of bubbles) b.kicked = false;
+      } else if (phase === "disperse" && t >= timing.disperse) {
+        currentIndex++;
+        if (currentIndex >= messages.length) {
+          // mctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          setTimeout(switchToSphere, 120);
+          return;
+        }
+        setText(messages[currentIndex]);
+      }
+    }
+
+    function messageLoop(now) {
+      updateAndRenderBubbles(now);
+      requestAnimationFrame(messageLoop);
+    }
+
+    setText(messages[currentIndex]);
+    requestAnimationFrame(messageLoop);
+
+    /* =========================
+       2) MATRIX HEART RAIN (giữ nguyên)
+    ========================= */
+    const canvas = document.getElementById('matrixCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+
+    const chars = '❤10LOVE❤VALENTINE❤❤❤MINH❤NY❤❤❤BABY❤FOREVER❤14/02';
+    const charArray = chars.split('');
+    const fontSize = 14;
+
+    let columns = Math.max(1, Math.floor(window.innerWidth / fontSize));
+    let drops = Array.from({ length: columns }, () => 1);
+
+    function drawMatrix() {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.font = fontSize + 'px Courier New';
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = charArray[Math.floor(Math.random() * charArray.length)];
+        ctx.fillStyle = (Math.random() > 0.985) ? '#fff' : '#ff0055';
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      }
+
+      requestAnimationFrame(drawMatrix);
+    }
+    drawMatrix();
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      columns = Math.max(1, Math.floor(window.innerWidth / fontSize));
+      drops = Array.from({ length: columns }, () => 1);
+    });
+
+    /* =========================
+       3) SPHERE (giữ nguyên)
+    ========================= */
+    const config = {
+      photoCount: 70,
+      minSize: 26,
+      maxSize: 70,
+      autoRotateSpeed: 0.0020,
+      minRadius: 140,
+      maxRadius: 720
+    };
+
+    const sphere = document.getElementById('sphere');
+
+    let photoNodes = [];
+    let radius = 0;
+    let angleX = 0;
+    let angleY = 0;
+
+    let isDragging = false;
+    let startX = 0, startY = 0;
+    let momentumX = 0, momentumY = 0;
+
+    let initialPinchDistance = 0;
+    let initialRadiusAtPinch = 0;
+
+    function getImageSrc(i) {
+      if (images && images.length) return images[i % images.length];
+      return fallbackPrefix + i;
+    }
+
+    function initSphere() {
+      sphere.innerHTML = '';
+      photoNodes = [];
+
+      radius = Math.min(window.innerWidth, window.innerHeight) * 0.45;
+      radius = Math.max(config.minRadius, Math.min(config.maxRadius, radius));
+
+      const phi = Math.PI * (3 - Math.sqrt(5));
+
+      for (let i = 0; i < config.photoCount; i++) {
+        const y = 1 - (i / (config.photoCount - 1)) * 2;
+        const r = Math.sqrt(1 - y * y);
+        const theta = phi * i;
+
+        const x = Math.cos(theta) * r;
+        const z = Math.sin(theta) * r;
+
+        const element = document.createElement('div');
+        element.className = 'photo-tag';
+
+        const size = Math.floor(Math.random() * (config.maxSize - config.minSize + 1)) + config.minSize;
+        element.style.width = size + 'px';
+        element.style.height = Math.floor(size * (0.78 + Math.random() * 0.35)) + 'px';
+
+        const img = document.createElement('img');
+        img.loading = "lazy";
+        img.src = getImageSrc(i);
+        element.appendChild(img);
+
+        sphere.appendChild(element);
+        photoNodes.push({ element, x, y, z });
+      }
+    }
+
+    function animateSphere() {
+      if (!sphereScene.classList.contains('active')) {
+        requestAnimationFrame(animateSphere);
+        return;
+      }
+
+      if (!isDragging) {
+        angleY += config.autoRotateSpeed;
+        angleY += momentumX;
+        angleX += momentumY;
+        momentumX *= 0.95;
+        momentumY *= 0.95;
+      }
+
+      const cx = Math.cos(angleX), sx = Math.sin(angleX);
+      const cy = Math.cos(angleY), sy = Math.sin(angleY);
+
+      for (const node of photoNodes) {
+        let x1 = node.x * cy - node.z * sy;
+        let z1 = node.z * cy + node.x * sy;
+        let y1 = node.y * cx - z1 * sx;
+        let z2 = z1 * cx + node.y * sx;
+
+        const scale = 1 + z2 * 0.48;
+        const opacity = (z2 + 1.55) / 2.55;
+
+        if (scale < 0.08) continue;
+
+        const left = x1 * radius;
+        const top = y1 * radius;
+
+        node.element.style.transform =
+          `translate(${left}px, ${top}px) translate(-50%, -50%) scale(${scale})`;
+
+        const o = Math.max(0.06, Math.min(1, opacity));
+        node.element.style.opacity = o;
+        node.element.style.zIndex = String(Math.floor(z2 * 1000));
+
+        const img = node.element.firstChild;
+        if (img && img.style) img.style.filter = `brightness(${0.72 + o * 0.45})`;
+      }
+
+      requestAnimationFrame(animateSphere);
+    }
+
+    document.addEventListener('wheel', (e) => {
+      if (!sphereScene.classList.contains('active')) return;
+      if (e.ctrlKey) e.preventDefault();
+
+      const zoomAmount = e.deltaY * -0.55;
+      radius += zoomAmount;
+      radius = Math.max(config.minRadius, Math.min(config.maxRadius, radius));
+    }, { passive: false });
+
+    function getDistance(touches) {
+      return Math.hypot(
+        touches[0].pageX - touches[1].pageX,
+        touches[0].pageY - touches[1].pageY
+      );
+    }
+
+    document.addEventListener('mousedown', (e) => {
+      if (!sphereScene.classList.contains('active')) return;
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      momentumX = 0; momentumY = 0;
+      sphere.style.cursor = 'grabbing';
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!sphereScene.classList.contains('active')) return;
+      if (!isDragging) return;
+
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      angleY += dx * 0.005;
+      angleX -= dy * 0.005;
+      momentumX = dx * 0.00011;
+      momentumY = -dy * 0.00011;
+
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      sphere.style.cursor = 'grab';
+    });
+
+    document.addEventListener('touchstart', (e) => {
+      if (!sphereScene.classList.contains('active')) return;
+
+      if (e.touches.length === 1) {
+        isDragging = true;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        momentumX = 0; momentumY = 0;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+        initialPinchDistance = getDistance(e.touches);
+        initialRadiusAtPinch = radius;
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!sphereScene.classList.contains('active')) return;
+
+      if (e.touches.length === 1 && isDragging) {
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+
+        angleY += dx * 0.005;
+        angleX -= dy * 0.005;
+        momentumX = dx * 0.00011;
+        momentumY = -dy * 0.00011;
+
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      } else if (e.touches.length === 2) {
+        e.preventDefault();
+        const currentDistance = getDistance(e.touches);
+        if (initialPinchDistance > 0) {
+          const s = currentDistance / initialPinchDistance;
+          radius = initialRadiusAtPinch * s;
+          radius = Math.max(config.minRadius, Math.min(config.maxRadius, radius));
+        }
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchend', () => {
+      isDragging = false;
+      initialPinchDistance = 0;
+    });
+
+    window.addEventListener('resize', () => {
+      if (!sphereScene.classList.contains('active')) return;
+      const target = Math.min(window.innerWidth, window.innerHeight) * 0.34;
+      radius = Math.max(config.minRadius, Math.min(config.maxRadius, target));
+    });
+  </script>
+</body>
+</html>
